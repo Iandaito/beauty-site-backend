@@ -1,0 +1,109 @@
+
+package com.example.demo;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.stripe.Stripe;
+import com.stripe.exception.StripeException;
+import com.stripe.model.PaymentIntent;
+import com.stripe.param.PaymentIntentCreateParams;
+
+@CrossOrigin(origins = "http://localhost:5173")
+@RestController
+@RequestMapping("/api/payment")
+public class PaymentController {
+
+    // 環境変数からStripeの秘密鍵を取得
+    @Value("${stripe.secret-key}")
+    private String stripeSecretKey;
+
+    // 商品IDと価格（学習用）
+    private static final Map<Integer, Long> PRICES = Map.of(
+        1, 1500L,
+        2, 3000L,
+        3, 2000L
+    );
+
+    @PostMapping("/create")
+    public Map<String, String> createPayment(
+        @RequestBody Map<String, List<Map<String, Integer>>> request
+    ) throws StripeException {
+
+        // ① Reactからカート情報を取得
+        List<Map<String, Integer>> items = request.get("items");
+
+        if (items == null || items.isEmpty() || items.size() > 50) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "カート情報が不正です"
+            );
+        }
+
+        // ② 合計金額を計算
+        long total = 0L;
+
+        for (Map<String, Integer> item : items) {
+
+            if (item == null) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "商品情報が不正です"
+                );
+            }
+
+            Integer id = item.get("id");
+            Integer quantity = item.get("quantity");
+
+            if (id == null || quantity == null
+                    || quantity <= 0 || quantity > 100
+                    || !PRICES.containsKey(id)) {
+
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "商品情報が不正です"
+                );
+            }
+
+            Long price = PRICES.get(id);
+
+            total += price * quantity;
+        }
+
+        // ③ 決済金額の確認
+        if (total <= 0 || total > 99999999L) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "決済金額が不正です"
+            );
+        }
+
+        // ④ Stripeの秘密鍵を設定
+        Stripe.apiKey = stripeSecretKey;
+
+        // ⑤ Stripeの決済情報を作成
+        PaymentIntentCreateParams params =
+            PaymentIntentCreateParams.builder()
+                .setAmount(total)
+                .setCurrency("jpy")
+                .build();
+
+        PaymentIntent paymentIntent =
+            PaymentIntent.create(params);
+
+        // ⑥ clientSecretをReactに返す
+        return Map.of(
+            "clientSecret",
+            paymentIntent.getClientSecret()
+        );
+    }
+}
