@@ -1,5 +1,5 @@
-
-package com.example.demo;
+ 
+package com.example.demo.controller;
 
 import java.util.List;
 import java.util.Map;
@@ -27,13 +27,19 @@ public class PaymentController {
     @Value("${stripe.secret-key}")
     private String stripeSecretKey;
 
-    // 商品IDと価格（学習用）
+    // 商品IDと価格
     private static final Map<Integer, Long> PRICES = Map.of(
         1, 1500L,
         2, 3000L,
         3, 2000L
     );
 
+    private static final Map<Integer, Integer>STOCKS = Map.of(
+    	1,5,
+    	2,5,
+    	3,5
+    );
+    
     @PostMapping("/create")
     public Map<String, String> createPayment(
         @RequestBody Map<String, List<Map<String, Integer>>> request
@@ -63,7 +69,8 @@ public class PaymentController {
 
             Integer id = item.get("id");
             Integer quantity = item.get("quantity");
-
+            Integer stock = STOCKS.get("id");
+            
             if (id == null || quantity == null
                     || quantity <= 0 || quantity > 100
                     || !PRICES.containsKey(id)) {
@@ -74,6 +81,14 @@ public class PaymentController {
                 );
             }
 
+            if(stock == null || stock < quantity) {
+            	
+            	throw new ResponseStatusException(
+            		HttpStatus.BAD_REQUEST,
+            	"在庫が不足しています"
+            	);
+            }
+            
             Long price = PRICES.get(id);
 
             total += price * quantity;
