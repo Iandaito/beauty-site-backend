@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.entity.Product;
+import com.example.demo.repository.ProductRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
@@ -26,20 +28,13 @@ public class PaymentController {
     // 環境変数からStripeの秘密鍵を取得
     @Value("${stripe.secret-key}")
     private String stripeSecretKey;
-
-    // 商品IDと価格
-    private static final Map<Integer, Long> PRICES = Map.of(
-        1, 1500L,
-        2, 3000L,
-        3, 2000L
-    );
-
-    private static final Map<Integer, Integer>STOCKS = Map.of(
-    	1,5,
-    	2,5,
-    	3,5
-    );
     
+    private final ProductRepository productRepository;
+    
+    public PaymentController(ProductRepository productRepository) {
+    	 this.productRepository = productRepository;
+    }
+ 
     @PostMapping("/create")
     public Map<String, String> createPayment(
         @RequestBody Map<String, List<Map<String, Integer>>> request
@@ -66,14 +61,22 @@ public class PaymentController {
                     "商品情報が不正です"
                 );
             }
-
             Integer id = item.get("id");
-            Integer quantity = item.get("quantity");
-            Integer stock = STOCKS.get("id");
+            Product product = productRepository.findById(id)
+            		.orElseThrow(() ->
+            		new ResponseStatusException(
+            				HttpStatus.BAD_REQUEST,
+            				"商品が存在しません"));
+            
+
+            
+            Integer quantity =item.get("quantity");
+            Long price = product.getPrice();
+            Integer stock = product.getStock();
             
             if (id == null || quantity == null
                     || quantity <= 0 || quantity > 100
-                    || !PRICES.containsKey(id)) {
+                    ) {
 
                 throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -89,7 +92,7 @@ public class PaymentController {
             	);
             }
             
-            Long price = PRICES.get(id);
+            
 
             total += price * quantity;
         }
