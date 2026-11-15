@@ -11,6 +11,6 @@ import com.example.demo.entity.PurchaseOrder;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder,Long>{
 
 	Optional<PurchaseOrder>
-		findByStringPaymentIntentId(
+		findByStripePaymentIntentId(
 				String stripePaymentId);
 }
