@@ -1,6 +1,7 @@
  
 package com.example.demo.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -13,8 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.entity.OrderItem;
 import com.example.demo.entity.Product;
+import com.example.demo.entity.PurchaseOrder;
 import com.example.demo.repository.ProductRepository;
+import com.example.demo.repository.PurchaseOrderRepository;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
@@ -31,14 +35,18 @@ public class PaymentController {
     
     private final ProductRepository productRepository;
     
-    public PaymentController(ProductRepository productRepository) {
+    private final PurchaseOrderRepository orderRepository;
+    
+    public PaymentController(
+    		ProductRepository productRepository,PurchaseOrderRepository orderRepository) {
     	 this.productRepository = productRepository;
+    	 this.orderRepository =orderRepository;
     }
  
     @PostMapping("/create")
     public Map<String, String> createPayment(
         @RequestBody Map<String, List<Map<String, Integer>>> request
-    ) throws StripeException {
+    )  {
 
         // ① Reactからカート情報を取得
         List<Map<String, Integer>> items = request.get("items");
@@ -52,39 +60,50 @@ public class PaymentController {
 
         // ② 合計金額を計算
         long total = 0L;
+        
+        List<OrderItem> orderItems= new ArrayList<>();
 
         for (Map<String, Integer> item : items) {
-
-            if (item == null) {
+        	
+        	if(item == null) {
+        		throw new ResponseStatusException(
+        				HttpStatus.BAD_REQUEST,
+        				"商品情報が不正です");
+        		}
+        	
+        	Integer id = item.get("id");
+        	Integer quantity =item.get("quantity");
+        	
+            if (id  == null
+            		|| quantity == null
+            		|| quantity <= 0
+            		|| quantity >100) {
                 throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "商品情報が不正です"
                 );
             }
-            Integer id = item.get("id");
-            Product product = productRepository.findById(id)
-            		.orElseThrow(() ->
-            		new ResponseStatusException(
-            				HttpStatus.BAD_REQUEST,
-            				"商品が存在しません"));
+            
+	            Product product = productRepository.findById(id)
+	            		.orElseThrow(() ->
+	            		new ResponseStatusException(
+	            				HttpStatus.BAD_REQUEST,
+	            				"商品が存在しません"));
             
 
-            
-            Integer quantity =item.get("quantity");
             Long price = product.getPrice();
             Integer stock = product.getStock();
             
-            if (id == null || quantity == null
-                    || quantity <= 0 || quantity > 100
-                    ) {
 
-                throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "商品情報が不正です"
-                );
+            
+            if(stock == null || price == null) {
+            	throw new ResponseStatusException(
+            			HttpStatus.BAD_REQUEST,
+            			"商品情報が不正です");
             }
+            
 
-            if(stock == null || stock < quantity) {
+            if(stock < quantity) {
             	
             	throw new ResponseStatusException(
             		HttpStatus.BAD_REQUEST,
@@ -94,7 +113,20 @@ public class PaymentController {
             
             
 
-            total += price * quantity;
+           Long subtotal = price*quantity;
+           
+           total += subtotal;
+           
+           orderItems.add(
+        		   new OrderItem(
+        				   product.getId(),
+        				   product.getName(),
+        				   price,
+        				   quantity,
+        				   subtotal)
+        		   );
+           
+           
         }
 
         // ③ 決済金額の確認
@@ -104,10 +136,21 @@ public class PaymentController {
                 "決済金額が不正です"
             );
         }
+        
+        PurchaseOrder order = new PurchaseOrder(total);
+        
+        for(OrderItem orderItem : orderItems) {
+        	order.addItem(orderItem);
+        }
+        
+        orderRepository.save(order);
 
         // ④ Stripeの秘密鍵を設定
         Stripe.apiKey = stripeSecretKey;
-
+        
+        try {
+        
+        
         // ⑤ Stripeの決済情報を作成
         PaymentIntentCreateParams params =
             PaymentIntentCreateParams.builder()
@@ -117,11 +160,35 @@ public class PaymentController {
 
         PaymentIntent paymentIntent =
             PaymentIntent.create(params);
+       
+        
+        order.setStripePaymentIntentId(
+        		paymentIntent.getId()
+        		);
+        
+       
+        
+        orderRepository.save(order);
+        
 
         // ⑥ clientSecretをReactに返す
         return Map.of(
             "clientSecret",
             paymentIntent.getClientSecret()
         );
+        
+        }catch(StripeException e) {
+        	
+        	order.setStatus("FAILED");
+        	
+        	orderRepository.save(order);
+        	
+        	throw new ResponseStatusException(
+        			HttpStatus.BAD_GATEWAY,
+        			"決済情報の作成に失敗しました",
+        	e
+        	);
+        	
+        }
     }
 }
