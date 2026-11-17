@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.dto.CartItemRequest;
+import com.example.demo.dto.PaymentRequest;
 import com.example.demo.entity.OrderItem;
 import com.example.demo.entity.Product;
 import com.example.demo.entity.PurchaseOrder;
@@ -23,6 +25,9 @@ import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
 import com.stripe.param.PaymentIntentCreateParams;
+
+
+
 
 @CrossOrigin(origins = "http://localhost:5173")
 @RestController
@@ -45,11 +50,11 @@ public class PaymentController {
  
     @PostMapping("/create")
     public Map<String, String> createPayment(
-        @RequestBody Map<String, List<Map<String, Integer>>> request
+        @RequestBody PaymentRequest request
     )  {
 
         // ① Reactからカート情報を取得
-        List<Map<String, Integer>> items = request.get("items");
+        List<CartItemRequest> items = request.items();
 
         if (items == null || items.isEmpty() || items.size() > 50) {
             throw new ResponseStatusException(
@@ -63,7 +68,7 @@ public class PaymentController {
         
         List<OrderItem> orderItems= new ArrayList<>();
 
-        for (Map<String, Integer> item : items) {
+        for (CartItemRequest item : items) {
         	
         	if(item == null) {
         		throw new ResponseStatusException(
@@ -71,8 +76,8 @@ public class PaymentController {
         				"商品情報が不正です");
         		}
         	
-        	Integer id = item.get("id");
-        	Integer quantity =item.get("quantity");
+        	Integer id = item.id();
+        	Integer quantity =item.quantity();
         	
             if (id  == null
             		|| quantity == null
@@ -137,7 +142,11 @@ public class PaymentController {
             );
         }
         
-        PurchaseOrder order = new PurchaseOrder(total);
+        String email = request.email();
+        
+        PurchaseOrder order = new PurchaseOrder(total,email);
+        
+;
         
         for(OrderItem orderItem : orderItems) {
         	order.addItem(orderItem);

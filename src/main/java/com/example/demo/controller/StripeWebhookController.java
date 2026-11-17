@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.demo.service.EmailService;
 import com.example.demo.service.OrderService;
 import com.stripe.Stripe;
 import com.stripe.exception.SignatureVerificationException;
@@ -25,9 +26,13 @@ public class StripeWebhookController {
 	
 	private final OrderService orderService;
 	
+	private final EmailService emailService;
+	
 	public StripeWebhookController(
-			OrderService orderService) {
+			OrderService orderService,
+			EmailService emailService) {
 		this.orderService=orderService;
+		this.emailService=emailService;
 	}
 	
 	@PostMapping("/webhook")
@@ -108,6 +113,10 @@ public class StripeWebhookController {
 		            );
 				
 				orderService.completeOrder(
+						paymentIntent.getId()
+						);
+				
+				emailService.sendOrderConfirmation(
 						paymentIntent.getId()
 						);
 				

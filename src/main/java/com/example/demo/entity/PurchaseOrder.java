@@ -31,6 +31,10 @@ public class PurchaseOrder {
 	
 	private LocalDateTime paidAt;
 	
+	private String email;
+	
+	private Boolean emailSent = false;
+	
 	@OneToMany(
 			mappedBy = "order",
 			cascade = CascadeType.ALL,
@@ -41,11 +45,15 @@ public class PurchaseOrder {
 	public PurchaseOrder() {
 	}
 	
-	public PurchaseOrder(Long totalAmount) {
+	public PurchaseOrder(
+			Long totalAmount,
+			String email) {
 	
 	this.totalAmount = totalAmount;
+	this.email = email;
 	this.status = "PENDING";
 	this.createdAt =LocalDateTime.now();
+	this.emailSent = false;
 	}
 
 	public void addItem(OrderItem item) {
@@ -72,7 +80,7 @@ public class PurchaseOrder {
 		return createdAt;
 	}
 	
-	public LocalDateTime getPaiddAt() {
+	public LocalDateTime getPaidAt() {
 		return paidAt;
 	}
 	
@@ -92,4 +100,17 @@ public class PurchaseOrder {
 		this.paidAt = paidAt;
 				
 	}
+	
+	public String getEmail() {
+		return email;
+	}
+	
+	public Boolean getEmailSent() {
+		return emailSent;
+	}
+	
+	public void setEmailSent(Boolean emailSent) {
+		this.emailSent =emailSent;
+	}	
+	
 }

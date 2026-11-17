@@ -49,6 +49,13 @@ public class OrderItem {
 		this.subtotal=subtotal;
 	}
 	
+	public String getProductName(){
+		return productName;
+	}
+	
+	public Long getUnitPrice() {
+		return unitPrice;
+	}	
 	public Integer getProductId() {
 		return productId;
 	}
