@@ -142,11 +142,35 @@ public class PaymentController {
             );
         }
         
+        String address = request.address();
+        
+        if(address == null || address.isBlank()) {
+        	throw new ResponseStatusException(
+        			HttpStatus.BAD_REQUEST,
+        			"住所が無効です");
+        }
+        
         String email = request.email();
         
-        PurchaseOrder order = new PurchaseOrder(total,email);
+        if(email ==null || email.isBlank()) {
+        	throw new ResponseStatusException(
+        			HttpStatus.BAD_REQUEST,
+        			"メールアドレスが無効です"
+        			);
+        }
         
-;
+        String name =request.name();
+        
+        if(name == null || name.isBlank()) {
+        	throw new ResponseStatusException(
+        			HttpStatus.BAD_REQUEST,
+        			"氏名が無効です"
+        			);
+        }
+        
+        PurchaseOrder order = new PurchaseOrder(total,name,email,address);
+        
+
         
         for(OrderItem orderItem : orderItems) {
         	order.addItem(orderItem);

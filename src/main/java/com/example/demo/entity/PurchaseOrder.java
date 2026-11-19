@@ -3,6 +3,7 @@ package com.example.demo.entity;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
@@ -35,6 +36,14 @@ public class PurchaseOrder {
 	
 	private Boolean emailSent = false;
 	
+	private String address;
+	
+	private String customerName;
+	
+	private String orderToken;
+	
+	private String guestId;
+	
 	@OneToMany(
 			mappedBy = "order",
 			cascade = CascadeType.ALL,
@@ -47,13 +56,20 @@ public class PurchaseOrder {
 	
 	public PurchaseOrder(
 			Long totalAmount,
-			String email) {
-	
+			String customerName,
+			String email,
+			String address,
+			String guestId) {
 	this.totalAmount = totalAmount;
+	this.customerName = customerName;
 	this.email = email;
+	this.emailSent = false;
+	this.address = address;
+	this.guestId =guestId;
+	
 	this.status = "PENDING";
 	this.createdAt =LocalDateTime.now();
-	this.emailSent = false;
+	this.orderToken =UUID.randomUUID().toString();
 	}
 
 	public void addItem(OrderItem item) {
@@ -113,4 +129,19 @@ public class PurchaseOrder {
 		this.emailSent =emailSent;
 	}	
 	
+	public String getAddress() {
+		return address;
+	}
+	
+	public String getCustomerName() {
+		return customerName;
+	}
+	
+	public String getGuestId() {
+		return guestId;
+	}
+	
+	public String getOrderToken() {
+		return orderToken;
+	}
 }

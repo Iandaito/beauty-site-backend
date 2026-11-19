@@ -1,5 +1,7 @@
 package com.example.demo.service;
 
+import java.time.format.DateTimeFormatter;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -53,17 +55,24 @@ public class EmailService {
 			return;
 		}
 		
+		DateTimeFormatter formatter =
+				DateTimeFormatter.ofPattern("yyyy年MM月dd日 HH:mm");
+		
 		StringBuilder body =
 				new StringBuilder();
 		
-		body.append("ご注文ありがとうございます　\n\n");
+		body.append(order.getCustomerName())
+			.append("様　\n\n");
+		
+		body.append("この度はご購入いただき、誠にありがとうございます。\n\n");
 		
 		body.append("注文番号：")
 			.append(order.getId())
 			.append("\n");
 		
 		body.append("注文日時：")
-			.append(order.getCreatedAt())
+			.append(order.getCreatedAt()
+						.format(formatter))
 			.append("\n\n");
 		
 		body.append("【注文内容】\n");
@@ -74,7 +83,7 @@ public class EmailService {
 			
 			body.append(
 					String.format(
-							"%,d円 x %,d個 = %,d円\n\n",
+							"%,d円 × %,d個 = %,d円\n\n",
 							item.getUnitPrice(),
 							item.getQuantity(),
 							item.getSubtotal()
@@ -93,6 +102,15 @@ public class EmailService {
 						order.getTotalAmount()
 						)
 			);
+		
+		body.append("\n【お届け先】\n");
+		
+		body.append(order.getAddress())
+			.append("\n\n");
+		
+		body.append("ご登録いただいた上記の住所へ商品をお送りいたします。\n");
+		
+		
 		SimpleMailMessage message =
 				new SimpleMailMessage();
 		

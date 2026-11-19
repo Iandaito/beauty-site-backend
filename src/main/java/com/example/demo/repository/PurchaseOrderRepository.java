@@ -13,4 +13,9 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder,Lon
 	Optional<PurchaseOrder>
 		findByStripePaymentIntentId(
 				String stripePaymentId);
+	
+	Optional<PurchaseOrder>
+		finsByOrderToken(
+				String orderToken
+				);
 }
