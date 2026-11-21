@@ -7,7 +7,7 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,7 +29,6 @@ import com.stripe.param.PaymentIntentCreateParams;
 
 
 
-@CrossOrigin(origins = "http://localhost:5173")
 @RestController
 @RequestMapping("/api/payment")
 public class PaymentController {
@@ -50,7 +49,11 @@ public class PaymentController {
  
     @PostMapping("/create")
     public Map<String, String> createPayment(
-        @RequestBody PaymentRequest request
+        @RequestBody PaymentRequest request,
+        @CookieValue(
+        		value ="guestId",
+        		required = false)
+        String guestId
     )  {
 
         // ① Reactからカート情報を取得
@@ -168,7 +171,15 @@ public class PaymentController {
         			);
         }
         
-        PurchaseOrder order = new PurchaseOrder(total,name,email,address);
+        String phonenumber = request.phonenumber();
+        
+        if(phonenumber == null || phonenumber.isBlank()) {
+        	throw new ResponseStatusException(
+        			HttpStatus.BAD_REQUEST,
+        			"電話番号が無効です");
+        }
+        
+        PurchaseOrder order = new PurchaseOrder(total,name,email,address,phonenumber,guestId);
         
 
         

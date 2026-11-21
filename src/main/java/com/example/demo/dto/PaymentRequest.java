@@ -6,6 +6,7 @@ public record PaymentRequest (
 		String email,
 		String address,
 		String name,
+		String phonenumber,
 		List<CartItemRequest>items){
 
 }

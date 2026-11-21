@@ -44,6 +44,8 @@ public class PurchaseOrder {
 	
 	private String guestId;
 	
+	private String phonenumber;
+
 	@OneToMany(
 			mappedBy = "order",
 			cascade = CascadeType.ALL,
@@ -59,12 +61,14 @@ public class PurchaseOrder {
 			String customerName,
 			String email,
 			String address,
+			String phonenumber,
 			String guestId) {
 	this.totalAmount = totalAmount;
 	this.customerName = customerName;
 	this.email = email;
 	this.emailSent = false;
 	this.address = address;
+	this.phonenumber = phonenumber;
 	this.guestId =guestId;
 	
 	this.status = "PENDING";
@@ -144,4 +148,9 @@ public class PurchaseOrder {
 	public String getOrderToken() {
 		return orderToken;
 	}
+	
+	public String getPhonenumber() {
+		return phonenumber;
+	}
+
 }

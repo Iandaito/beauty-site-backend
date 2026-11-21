@@ -68,7 +68,10 @@ public class SecurityConfig {
 			.cors(Customizer.withDefaults())
 			
 			.csrf(csrf ->
-		       csrf.spa()
+		       csrf
+		        .ignoringRequestMatchers(
+		                "/api/stripe/webhook"
+		            )
 				)
 			
 			.authorizeHttpRequests(auth -> auth

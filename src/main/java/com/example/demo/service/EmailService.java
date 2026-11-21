@@ -110,6 +110,20 @@ public class EmailService {
 		
 		body.append("ご登録いただいた上記の住所へ商品をお送りいたします。\n");
 		
+		body.append(
+			    "\n注文内容は以下のページからもご確認いただけます。\n"
+			);
+
+			body.append(
+			    "http://localhost:5173/orders/"
+			);
+
+			body.append(
+			    order.getOrderToken()
+			);
+
+			body.append("\n");
+		
 		
 		SimpleMailMessage message =
 				new SimpleMailMessage();
