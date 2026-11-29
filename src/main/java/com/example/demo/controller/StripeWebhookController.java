@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -8,129 +10,46 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.demo.service.EmailService;
-import com.example.demo.service.OrderService;
-import com.stripe.Stripe;
+import com.example.demo.service.StripeWebhookService;
 import com.stripe.exception.SignatureVerificationException;
+import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
-import com.stripe.model.PaymentIntent;
-import com.stripe.model.StripeObject;
 import com.stripe.net.Webhook;
 
 @RestController
 @RequestMapping("/api/stripe")
 public class StripeWebhookController {
 
+	private static final Logger log = LoggerFactory.getLogger(StripeWebhookController.class);
+
 	@Value("${stripe.webhook-secret}")
 	private String webhookSecret;
-	
-	private final OrderService orderService;
-	
-	private final EmailService emailService;
-	
-	public StripeWebhookController(
-			OrderService orderService,
-			EmailService emailService) {
-		this.orderService=orderService;
-		this.emailService=emailService;
+
+	private final StripeWebhookService stripeWebhookService;
+
+	public StripeWebhookController(StripeWebhookService stripeWebhookService) {
+		this.stripeWebhookService = stripeWebhookService;
 	}
-	
+
 	@PostMapping("/webhook")
 	public ResponseEntity<String> webhook(
 			@RequestBody String payload,
-			@RequestHeader("Stripe-Signature")
-			String signature){
-		
-		
-		System.out.println("=== Webhook到着 ===");
-		
+			@RequestHeader("Stripe-Signature") String signature) {
+
 		Event event;
-		
 		try {
-			event =Webhook.constructEvent(
-					payload,
-					signature,
-					webhookSecret
-					);
-					
-		}catch(SignatureVerificationException e) {
-			return ResponseEntity
-					.badRequest()
-					.body("Invalid signature");
+			event = Webhook.constructEvent(payload, signature, webhookSecret);
+		} catch (SignatureVerificationException e) {
+			return ResponseEntity.badRequest().body("Invalid signature");
 		}
-		
-		System.out.println(
-				"Webhookイベント"+ event.getType());
-		
-		System.out.println(
-			    "Webhook API Version：" + event.getApiVersion()
-			);
 
-			System.out.println(
-			    "stripe-java API Version：" + Stripe.API_VERSION
-			);
-		
-		if ("payment_intent.succeeded".equals(event.getType())) {
-			
-			System.out.println("===決済成功===");
-			
-		    var deserializer =
-		            event.getDataObjectDeserializer();
-
-		    var optionalObject =
-		            deserializer.getObject();
-
-		    System.out.println(
-		            "StripeObject存在：" + optionalObject.isPresent()
-		        );
-		    
-		    if (optionalObject.isEmpty()) {
-
-		        System.out.println(
-		            "PaymentIntentの変換に失敗しました"
-		        );
-
-		        return ResponseEntity
-		            .internalServerError()
-		            .body("Webhookデータの変換に失敗");
-		    }
-
-		    StripeObject object =
-		        optionalObject.get();
-
-		    System.out.println(
-		        "StripeObject：" + object.getClass().getName()
-		    );
-
-			
-
-			
-			if(object instanceof PaymentIntent paymentIntent) {
-				
-		        System.out.println(
-		                "PaymentIntent取得成功：" +
-		                paymentIntent.getId()
-		            );
-				
-				orderService.completeOrder(
-						paymentIntent.getId()
-						);
-				
-				emailService.sendOrderConfirmation(
-						paymentIntent.getId()
-						);
-				
-		        System.out.println(
-		                "completeOrder終了"
-		            );
-			}
+		try {
+			stripeWebhookService.handle(event);
+		} catch (StripeException e) {
+			log.error("Webhook の処理に失敗しました：{}", event.getId(), e);
+			return ResponseEntity.internalServerError().body("failed");   
 		}
-		
+
 		return ResponseEntity.ok("ok");
-		
 	}
-	
-	
-	
-	
 }

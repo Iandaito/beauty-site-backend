@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.data.domain.Sort;
@@ -12,10 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.demo.dto.OrderItemResponse;
 import com.example.demo.dto.OrderResponse;
 import com.example.demo.entity.OrderItem;
-import com.example.demo.entity.Product;
 import com.example.demo.entity.PurchaseOrder;
 import com.example.demo.repository.ProductRepository;
 import com.example.demo.repository.PurchaseOrderRepository;
+
 
 @Service
 public class OrderService {
@@ -98,43 +100,122 @@ public class OrderService {
 	
 	
 	@Transactional
-	public void completeOrder(
+	public boolean completeOrder(
 			String paymentIntentId) {
 		PurchaseOrder order = 
 				orderRepository
-					.findByStripePaymentIntentId(
+					.findByStripePaymentIntentIdForUpdate(
 							paymentIntentId
 							)
-					.orElseThrow();
+					.orElseThrow(()-> new IllegalStateException("注文が見つかりませんでした。")); 
 		
 		if("PAID".equals(order.getStatus())) {
-			return;
-	}
-	
-		for(OrderItem item :order.getItems()) {
-			Product product =
-				productRepository
-					.findById(item.getProductId())
-					.orElseThrow(()->
-							new IllegalStateException("商品が見つかりません")
-							);
-			
-			if(product.getStock()<item.getQuantity()) {
-				throw new IllegalStateException("在庫が不足しています");
-			}
-			
-			product.setStock(
-					product.getStock()
-					- item.getQuantity()
-					);
-			
-			productRepository.save(product);
+			return true;
 		}
+		if("OUT_OF_STOCK".equals(order.getStatus()) || "REFUNDED".equals(order.getStatus())) {
+			return false;
+		}
+	
 		
+		if(!Boolean.TRUE.equals(order.getStockReserved())) {
+			if(!tryReserve(order)) {
+				order.setStatus("OUT_OF_STOCK");
+				return false;
+			}
+			order.setStockReserved(true);
+		}
+	
+
 		order.setStatus("PAID");
 		order.setPaidAt(LocalDateTime.now());
 		
-		orderRepository.save(order);	
+		return true;
 	
 	}
+	
+	
+	private boolean tryReserve(PurchaseOrder order) {
+		List<OrderItem> items = new ArrayList<>(order.getItems());
+		items.sort(Comparator.comparing(OrderItem::getProductId));
+		
+		
+		List<OrderItem> reserved = new ArrayList<>();
+		for(OrderItem item : items) {
+			if(productRepository.decreaseStockIfAvailable(item.getProductId(),
+					item.getQuantity()) ==0){
+				for(OrderItem reservedItem : reserved) {
+					productRepository.increaseStock(reservedItem.getProductId(),reservedItem.getQuantity());
+				}
+				return false;
+				}
+				reserved.add(item);
+				}
+		return true;
+	}
+	
+	
+	
+	
+@Transactional
+public PurchaseOrder reserveStockAndSave(PurchaseOrder order) {
+	
+	List<OrderItem> items = new ArrayList<>(order.getItems());
+	items.sort(Comparator.comparing(OrderItem::getProductId));
+	
+	for(OrderItem item : items) {
+		int updated = productRepository.decreaseStockIfAvailable(
+				item.getProductId(),item.getQuantity());
+		
+		if(updated == 0) {
+			throw new OutOfStockException(item.getProductName());
+		}
+
+	}
+	
+	order.setStockReserved(true);
+	return orderRepository.save(order);
+	
+}
+
+@Transactional
+public void cancelPendingOrder(Long orderId, String newStatus) {
+	PurchaseOrder order =orderRepository.findByIdForUpdate(orderId).orElseThrow();
+	releaseIfPending(order,newStatus);
+}
+
+@Transactional
+public void cancelPendingOrderByPaymentIntent(String paymentIntentId, String newStatus) {
+	orderRepository.findByStripePaymentIntentIdForUpdate(paymentIntentId)
+		.ifPresent(order -> releaseIfPending(order,newStatus));
+	}
+
+@Transactional
+public void markRefunded(String paymentIntentId) {
+	
+	orderRepository.findByStripePaymentIntentIdForUpdate(paymentIntentId)
+		.ifPresent(order ->{
+			if("OUT_OF_STOCK".equals(order.getStatus())) {
+				order.setStatus("REFUNDED");
+			}
+		});
+	
+	
+	
+}
+
+
+
+private void releaseIfPending(PurchaseOrder order, String newStatus) {
+	if(!"PENDING".equals(order.getStatus())) {
+		return ;
+	}
+	if(Boolean.TRUE.equals(order.getStockReserved())) {
+		for(OrderItem item : order.getItems()) {
+			productRepository.increaseStock(item.getProductId(),item.getQuantity());
+		}
+		order.setStockReserved(false);
+	 }
+	order.setStatus(newStatus);
+	}
+
 }

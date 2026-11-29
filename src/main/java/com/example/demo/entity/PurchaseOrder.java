@@ -45,6 +45,8 @@ public class PurchaseOrder {
 	private String guestId;
 	
 	private String phonenumber;
+	
+	private Boolean stockReserved;
 
 	@OneToMany(
 			mappedBy = "order",
@@ -87,6 +89,10 @@ public class PurchaseOrder {
 	
 	public Long getTotalAmount() {
 		return totalAmount;
+	}
+	
+	public void setTotalAmount(long totalAmount) {
+		this.totalAmount =totalAmount;
 	}
 	
 	public String getStatus() {
@@ -152,5 +158,14 @@ public class PurchaseOrder {
 	public String getPhonenumber() {
 		return phonenumber;
 	}
+	
+	public Boolean getStockReserved() {
+		return stockReserved;	}
+	
+	public void setStockReserved(Boolean stockReserved) {
+		this.stockReserved = stockReserved;
+	}
+	
+	
 
 }
