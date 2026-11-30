@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,7 +32,7 @@ public class AdminProductController {
 	@PutMapping("/{id}")
 	public Product updateProduct(
 			@PathVariable Integer id,
-			@RequestBody ProductUpdataRequest request) {
+			@Valid @RequestBody ProductUpdataRequest request) {
 	
 	Product product =
 	productRepository.findById(id)

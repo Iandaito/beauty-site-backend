@@ -14,7 +14,7 @@ import com.stripe.model.PaymentIntent;
 @Component
 public class OrderExpirationScheduler {
 
-	private static final long RESERVATION_MINUTES = 30;
+	private static final long RESERVATION_MINUTES = 10;
 	
 	private final PurchaseOrderRepository orderRepository;
 	private final OrderService  orderService;

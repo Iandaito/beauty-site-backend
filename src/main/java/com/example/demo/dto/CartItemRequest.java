@@ -6,5 +6,5 @@ import jakarta.validation.constraints.NotNull;
 
 public record CartItemRequest(
 		@NotNull Integer id,
-		@NotNull @Min(1) @Max(100) Integer quantity) {
+		@NotNull @Min(1) @Max(10) Integer quantity) {
 }

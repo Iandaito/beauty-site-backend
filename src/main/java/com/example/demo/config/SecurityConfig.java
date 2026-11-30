@@ -17,9 +17,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import com.example.demo.service.RateLimiter;
 
 @Configuration
 public class SecurityConfig {
@@ -61,12 +64,15 @@ public class SecurityConfig {
 	
 	@Bean
 	public SecurityFilterChain securityFilterChain(
-			HttpSecurity http
+			HttpSecurity http,
+			RateLimiter rateLimiter
 	) throws Exception{
 		
 		http
+			.addFilterBefore(
+					new LoginRateLimitFilter(rateLimiter),
+					UsernamePasswordAuthenticationFilter.class)
 			.cors(Customizer.withDefaults())
-			
 			.csrf(csrf ->
 		       csrf
 		        .ignoringRequestMatchers(
@@ -98,7 +104,7 @@ public class SecurityConfig {
 							)
 					.successHandler(
 							(request,response,authentication) -> {
-								
+								rateLimiter.reset(LoginRateLimitFilter.key(request));
 								response.setStatus(
 										HttpServletResponse.SC_OK
 										);

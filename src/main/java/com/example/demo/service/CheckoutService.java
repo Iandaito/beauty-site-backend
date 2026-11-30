@@ -1,6 +1,9 @@
 package com.example.demo.service;
 
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,8 +38,8 @@ public class CheckoutService {
 
 	public String createPayment(PaymentRequest request, String guestId) {
 
-		;
-
+		
+		
 		PurchaseOrder order = buildOrder(request, guestId);
 
 	
@@ -74,10 +77,16 @@ public class CheckoutService {
 				0L, request.name(), request.email(), request.address(),
 				request.phonenumber(), guestId);
 
+		Map<Integer,Integer>quantities =new HashMap<>();
 		for (CartItemRequest item : request.items()) {
 
 
-
+			
+			int totalQuantity = quantities.merge(item.id(),item.quantity(),Integer::sum);
+			if(totalQuantity >10) {
+				throw badRequest("同じ商品は10個までです");
+			}
+			
 			Product product = productRepository.findById(item.id())
 					.orElseThrow(() -> badRequest("商品が存在しません"));
 
