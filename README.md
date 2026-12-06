@@ -1,5 +1,7 @@
 # 木花（このはな）｜バックエンド
 
+[![CI](https://github.com/Iandaito/beauty-site-backend/actions/workflows/ci.yaml/badge.svg)](https://github.com/Iandaito/beauty-site-backend/actions/workflows/ci.yaml)
+
 化粧品ECサイト「木花」の REST API です。商品、在庫、注文、Stripe 決済、注文確認メール、管理者認証を担当します。
 
 - フロントエンド：[beauty-site](https://github.com/Iandaito/beauty-site)
