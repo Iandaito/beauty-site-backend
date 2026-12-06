@@ -7,10 +7,9 @@ import org.springframework.stereotype.Service;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
-import com.stripe.model.Refund;
 import com.stripe.model.StripeObject;
-import com.stripe.net.RequestOptions;
-import com.stripe.param.RefundCreateParams;
+
+import com.example.demo.service.PaymentCompletionService;
 
 @Service
 public class StripeWebhookService {
@@ -18,11 +17,11 @@ public class StripeWebhookService {
 	private static final Logger log = LoggerFactory.getLogger(StripeWebhookService.class);
 
 	private final OrderService orderService;
-	private final EmailService emailService;
+	private final PaymentCompletionService paymentCompletionService;
 
-	public StripeWebhookService(OrderService orderService, EmailService emailService) {
+	public StripeWebhookService(OrderService orderService, PaymentCompletionService paymentCompletionService) {
 		this.orderService = orderService;
-		this.emailService = emailService;
+		this.paymentCompletionService = paymentCompletionService;
 	}
 
 
@@ -32,7 +31,7 @@ public class StripeWebhookService {
 
 		switch (event.getType()) {
 			case "payment_intent.succeeded" ->
-				handlePaymentSucceeded(toPaymentIntent(event));
+				paymentCompletionService.complete(toPaymentIntent(event).getId());
 
 			case "payment_intent.canceled" ->
 				orderService.cancelPendingOrderByPaymentIntent(
@@ -43,27 +42,7 @@ public class StripeWebhookService {
 		}
 	}
 
-	private void handlePaymentSucceeded(PaymentIntent paymentIntent) throws StripeException {
 
-		String paymentIntentId = paymentIntent.getId();
-
-		if (orderService.completeOrder(paymentIntentId)) {
-			emailService.sendOrderConfirmation(paymentIntentId);
-			return;
-		}
-
-		log.warn("在庫を確保できなかったため返金します：{}", paymentIntentId);
-
-		Refund.create(
-				RefundCreateParams.builder()
-					.setPaymentIntent(paymentIntentId)
-					.build(),
-				RequestOptions.builder()
-					.setIdempotencyKey("refund-" + paymentIntentId)
-					.build());
-
-		orderService.markRefunded(paymentIntentId);
-	}
 
 	private PaymentIntent toPaymentIntent(Event event) {
 
